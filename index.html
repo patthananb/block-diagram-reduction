@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Block Diagram Reduction Visualizer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <h1>🔧 Block Diagram Reduction</h1>
+            <p class="hint">
+                Visualize block diagram reduction rules from control systems.
+                <b>Click port → click port</b> to connect. <b>Shift-click</b> to multi-select.
+                <b>Delete/Backspace</b> removes selection.
+            </p>
+
+            <section class="group">
+                <h2>Add Elements</h2>
+                <div class="btnrow">
+                    <button class="btn primary" id="addBlock">+ Block</button>
+                    <button class="btn" id="addSum">+ Σ (Sum)</button>
+                    <button class="btn" id="addTakeoff">+ Takeoff</button>
+                </div>
+                <div class="btnrow" style="margin-top:8px;">
+                    <button class="btn" id="wireToolBtn">🔗 Wire Tool</button>
+                    <button class="btn danger" id="cancelWire" disabled>✕ Cancel Wire</button>
+                </div>
+                <p class="mini" id="wireStatus">Click a port to start wiring</p>
+                <label class="field">
+                    <span class="label">Block label (transfer function)</span>
+                    <input class="input" id="newLabel" value="G" placeholder="e.g., G1, H, K"/>
+                </label>
+            </section>
+
+            <section class="group">
+                <h2>Σ Node Inputs</h2>
+                <p class="mini" id="sumInputsHint">Select a Σ node to edit its inputs.</p>
+                <div class="btnrow">
+                    <button class="btn" id="sumAddIn" disabled>+ Add Input</button>
+                    <button class="btn danger" id="sumRemIn" disabled>− Remove Input</button>
+                </div>
+                <div id="sumInputsList" class="sumInputsList"></div>
+            </section>
+
+            <section class="group">
+                <h2>Layout & Snap</h2>
+                <label class="toggle">
+                    <input type="checkbox" id="snapToggle" checked>
+                    <span>Snap to grid (20px)</span>
+                </label>
+                <div class="btnrow">
+                    <button class="btn" id="alignLeft">↤ Left</button>
+                    <button class="btn" id="alignRight">↦ Right</button>
+                    <button class="btn" id="alignTop">↥ Top</button>
+                    <button class="btn" id="alignBottom">↧ Bottom</button>
+                </div>
+                <div class="btnrow">
+                    <button class="btn" id="alignCenterH">⊣⊢ Center H</button>
+                    <button class="btn" id="alignCenterV">⊥⊤ Center V</button>
+                    <button class="btn" id="distH">⇔ Distribute H</button>
+                    <button class="btn" id="distV">⇕ Distribute V</button>
+                </div>
+                <button class="btn" id="resetView" style="margin-top:8px;">Reset View</button>
+            </section>
+
+            <section class="group highlight-section">
+                <h2>🎯 Reduction Rules</h2>
+                <p class="mini">Detect & apply block diagram reduction patterns</p>
+                <div class="btnrow">
+                    <button class="btn" id="hlSeries">📐 Series (Rule 1)</button>
+                    <button class="btn" id="hlParallel">⫽ Parallel (Rule 4)</button>
+                </div>
+                <div class="btnrow">
+                    <button class="btn" id="hlFeedback">🔄 Feedback (Rule 11)</button>
+                    <button class="btn" id="hlClear">✕ Clear</button>
+                </div>
+                <div class="btnrow" style="margin-top:8px;">
+                    <button class="btn primary" id="reduceSelected">⚡ Reduce Selected</button>
+                </div>
+                <div class="equivBox" id="equivText">Select blocks to see equivalent transfer function</div>
+            </section>
+
+            <section class="group">
+                <h2>Inspector</h2>
+                <div class="mini" id="selectionInfo">Nothing selected.</div>
+                <label class="field">
+                    <span class="label">Block label</span>
+                    <input class="input" id="labelEdit" placeholder="Select a block…" disabled>
+                </label>
+                <div class="btnrow" style="margin-top:8px;">
+                    <button class="btn" id="rotateBlockBtn" disabled>⟳ Rotate 90°</button>
+                    <button class="btn" id="resetWirePath" disabled>↺ Reset Wire</button>
+                </div>
+                <div class="btnrow" style="margin-top:8px;">
+                    <button class="btn" id="clearSel">Clear Selection</button>
+                    <button class="btn danger" id="clearAll">Clear Canvas</button>
+                </div>
+            </section>
+
+            <section class="group">
+                <h2>Save / Load</h2>
+                <div class="btnrow">
+                    <button class="btn" id="downloadJson">⬇ Download JSON</button>
+                    <label class="btn filebtn">
+                        ⬆ Load JSON
+                        <input id="loadJson" type="file" accept="application/json">
+                    </label>
+                </div>
+                <p class="mini">Auto-saves to localStorage.</p>
+            </section>
+
+            <section class="group rules-ref">
+                <h2>📖 Reduction Rules Reference</h2>
+                <div class="rule-item">
+                    <strong>Rule 1 (Series/Cascade):</strong>
+                    <div class="rule-formula">G₁ → G₂ = G₁·G₂</div>
+                </div>
+                <div class="rule-item">
+                    <strong>Rule 4 (Parallel):</strong>
+                    <div class="rule-formula">G₁ ∥ G₂ = G₁ + G₂</div>
+                </div>
+                <div class="rule-item">
+                    <strong>Rule 11 (Feedback):</strong>
+                    <div class="rule-formula">G/(1 ± GH)</div>
+                    <div class="rule-note">− for negative feedback, + for positive</div>
+                </div>
+            </section>
+        </aside>
+
+        <main class="stage-wrap" id="viewport">
+            <div id="stage" class="stage"></div>
+            <svg id="wires" class="wires">
+                <defs>
+                    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead"></path>
+                    </marker>
+                    <marker id="arrowSel" viewBox="0 0 10 10" refX="9" refY="5"
+                        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead sel"></path>
+                    </marker>
+                    <marker id="arrowPreview" viewBox="0 0 10 10" refX="9" refY="5"
+                        markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" class="arrowHead preview"></path>
+                    </marker>
+                </defs>
+                <path id="wirePreview" class="wire preview" d="" style="display:none;"></path>
+            </svg>
+            <div class="toast" id="toast">
+                Tip: Select multiple blocks → use Reduce Selected to combine them using reduction rules
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
